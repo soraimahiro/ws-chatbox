@@ -10,7 +10,7 @@ class ChatRoomManager {
     constructor() {
         // Storage: Map<RoomName, Set<ClientObject>>
         this.rooms = new Map();
-        this.createRoom('Lobby');
+        this.createRoom('lobby');
     }
 
     // Returns a list of all room names
@@ -122,8 +122,8 @@ class ChatServer {
                     ws.currentRoom = payload;
                     this.roomManager.joinRoom(payload, ws);
                     
-                    sendJson(ws, { type: 'system', message: `Joined room [${newRoomName}].` });
-                    this.broadcastToRoom(newRoomName, { type: 'system', message: `${ws.username} joined.` }, ws);
+                    sendJson(ws, { type: 'system', message: `Joined room [${payload}].` });
+                    this.broadcastToRoom(payload, { type: 'system', message: `${ws.username} joined.` });
                     break;
 
                 case 'message':
@@ -151,19 +151,19 @@ class ChatServer {
         }
 
         ws.username = username;
-        ws.currentRoom = 'Lobby';
-        this.roomManager.joinRoom('Lobby', ws);
+        ws.currentRoom = 'lobby';
+        this.roomManager.joinRoom('lobby', ws);
 
-        sendJson(ws, { type: 'system', message: `Welcome ${ws.username}. You have joined [Lobby].` });
+        sendJson(ws, { type: 'system', message: `Welcome ${ws.username}. You have joined [lobby].` });
         
-        // Notify others in Lobby (exclude self)
-        this.broadcastToRoom('Lobby', { type: 'system', message: `${ws.username} joined the lobby.` }, ws);
+        // Notify others in lobby (exclude self)
+        this.broadcastToRoom('lobby', { type: 'system', message: `${ws.username} joined the lobby.` }, ws);
         
         console.log(`User registered: ${username}`);
     }
 
     handleDisconnect(ws) {
-        if (ws.isRegistered && ws.currentRoom) {
+        if (ws.username && ws.currentRoom) {
             this.roomManager.leaveRoom(ws.currentRoom, ws);
             this.broadcastToRoom(ws.currentRoom, { type: 'system', message: `${ws.username} disconnected.` });
             console.log(`User ${ws.username} disconnected.`);

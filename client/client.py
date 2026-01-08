@@ -3,28 +3,46 @@ import websockets
 import json
 import sys
 
+class Colors:
+    GREEN = "\033[92m"
+    RESET = "\033[0m"
+    CYAN = "\033[96m"
+    RED = "\033[91m"
+
 class ConsoleUI:
     """Handles formatting and printing to the console."""
     
     @staticmethod
-    def print_message(data):
+    def print_message(data, my_username=None):
         msg_type = data.get("type")
         
         # Clear current line to prevent overlapping with input prompt
         print("\r" + " " * 80 + "\r", end="")
 
         if msg_type == "chat":
-            print(f"[{data['time']}] {data['username']}: {data['message']}")
+            sender = data['username']
+            message = data['message']
+            time_str = data['time']
+            
+            if sender == my_username:
+                # Format self messages in GREEN
+                print(f"{Colors.GREEN}[{time_str}] You: {message}{Colors.RESET}")
+            else:
+                # Format others messages normally
+                print(f"[{time_str}] {sender}: {message}")
+
         elif msg_type == "system":
-            print(f"[System]: {data['message']}")
+            print(f"{Colors.CYAN}[System]: {data['message']}{Colors.RESET}")
+        
         elif msg_type == "error":
-            print(f"[Error]: {data['message']}")
+            print(f"{Colors.RED}[Error]: {data['message']}{Colors.RESET}")
+        
         elif msg_type == "room_list":
             rooms = ", ".join(data['payload'])
             print(f"[Rooms]: {rooms}")
         
         # Re-print the prompt
-        print("You > ", end="", flush=True)
+        print("> ", end="", flush=True)
 
     @staticmethod
     def print_help():
@@ -62,6 +80,7 @@ class ChatClient:
         # Use asyncio.to_thread to prevent blocking the event loop during input
         username = await asyncio.to_thread(input, "Enter Username: ")
         await self._send_json({"type": "login", "payload": username})
+        self.username = username
         ConsoleUI.print_help()
 
     async def listen_loop(self):
@@ -69,7 +88,7 @@ class ChatClient:
         try:
             async for message in self.websocket:
                 data = json.loads(message)
-                ConsoleUI.print_message(data)
+                ConsoleUI.print_message(data, self.username)
         except websockets.exceptions.ConnectionClosed:
             print("\nDisconnected from server.")
             self.running = False
@@ -81,6 +100,8 @@ class ChatClient:
         while self.running:
             # Using to_thread is crucial here for async compatibility
             text = await asyncio.to_thread(input)
+            sys.stdout.write("\033[F\033[K")
+            sys.stdout.flush()
             text = text.strip()
 
             if not text:
